@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Waktu Solat MAESLT">
-<meta name="description" content="Waktu solat rasmi Masjid Al Ehsan Kampung Sungai Lang Tengah, Kuala Langat (SGR03). Akses pantas dari telefon.">
+<meta name="description" content="Waktu solat rasmi Masjid Al Ehsan Kampung Sungai Lang Tengah, Kuala Langat. Akses pantas dari telefon.">
 
 <title>Waktu Solat · Masjid Al Ehsan Kampung Sungai Lang Tengah</title>
 
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="logo.png">
 
 <meta property="og:title" content="Waktu Solat · Masjid Al Ehsan Kampung Sungai Lang Tengah">
-<meta property="og:description" content="Jadual waktu solat rasmi MAESLT, Zon SGR03 Kuala Langat.">
+<meta property="og:description" content="Jadual waktu solat rasmi MAESLT, Kuala Langat.">
 <meta property="og:image" content="https://i.postimg.cc/T1SjWNHW/Logo-Madani-20260919-120644-0000.png">
 <meta property="og:type" content="website">
 
@@ -723,6 +723,7 @@ main {
     let imsakEsok = null, imsakEsokBusy = false; // Imsak esok (selepas Isyak), dari API
     let hijriToday = null;     // { day, month, year, formatted } dari API
     let hijriMaghrib = null;   // Hijri selepas Maghrib (= esok), dari API
+    let kawasan = null;        // { year, zone_name, source_short } dari API (label ikut tahun data)
     let countdownTimer = null;
     let currentWindowSecs = 1;
     let lastPercents = { s: -1, m: -1, h: -1 };
@@ -756,7 +757,7 @@ main {
         // Tab title + metadata kongsi pautan (link preview)
         document.title = tajuk;
         setMeta('og:title', tajuk);
-        setMeta('og:description', `Jadual waktu solat rasmi ${M.namaRingkas}, Zon ${ZONE} ${M.zonRingkas}.`);
+        setMeta('og:description', `Jadual waktu solat rasmi ${M.namaRingkas}, ${M.zonRingkas}.`);
         if (M.logo) {
             setMeta('og:image', M.logo);
             setLink('icon', M.logo);
@@ -770,13 +771,9 @@ main {
             else { logoEl.style.display = 'none'; }
         }
         setText('.hd-name', M.namaPenuh);
-        setText('.hd-zone', `Zon ${ZONE} · ${M.zonNama}`);
 
-        // Hero lokasi
-        setText('.hero-loc', `${ZONE} · ${M.zonRingkas}`);
-
-        // Disclaimer
-        setText('.disclaimer', `* Waktu Solat bagi Zon ${ZONE} ${M.zonRingkas}. Sumber data: JAKIM e-Solat + ketetapan Mufti Selangor`);
+        // Label kawasan, hero & disclaimer: ikut tahun (lihat applyKawasan)
+        applyKawasan();
 
         // Infaq
         setText('.infaq-acc', M.infaqPapar);
@@ -784,6 +781,35 @@ main {
 
         // Footer (tahun auto-kemaskini)
         setText('.ft', `© ${new Date().getFullYear()} ${M.namaPenuh}`);
+    }
+
+    // ─── LABEL KAWASAN IKUT TAHUN ───
+    // 2026: Zon SGR03 (JAKIM e-Solat). 2027 ke atas: Selangor ikut 9 daerah, label & sumber
+    // diambil terus dari API (zone_name, source_short), jadi bertukar sendiri 1 Jan.
+    function tahunKawasan() {
+        return (kawasan && kawasan.year) || new Date().getFullYear();
+    }
+
+    function lokasiRingkas() {
+        if (tahunKawasan() <= 2026) return ZONE;
+        return (kawasan && kawasan.zone_name) || 'Daerah Kuala Langat';
+    }
+
+    function applyKawasan() {
+        const M = MASJID;
+        if (tahunKawasan() <= 2026) {
+            setText('.hd-zone', `Zon ${ZONE} · ${M.zonNama}`);
+            setText('.hero-sublabel', 'Sehingga Waktu Solat Seterusnya Di Zon');
+            setText('.hero-loc', `${ZONE} · ${M.zonRingkas}`);
+            setText('.disclaimer', `* Waktu Solat bagi Zon ${ZONE} ${M.zonRingkas}. Sumber data: JAKIM e-Solat + ketetapan Mufti Selangor`);
+            return;
+        }
+        const daerah = (kawasan && kawasan.zone_name) || 'Daerah Kuala Langat';
+        const sumber = (kawasan && kawasan.source_short) || 'Jabatan Mufti Negeri Selangor';
+        setText('.hd-zone', `${daerah}, Selangor`);
+        setText('.hero-sublabel', 'Sehingga Waktu Solat Seterusnya Di');
+        setText('.hero-loc', daerah);
+        setText('.disclaimer', `* Waktu Solat bagi ${daerah}. Sumber data: Takwim Waktu Solat ${sumber}`);
     }
 
     function setText(sel, txt) { const el = document.querySelector(sel); if (el) el.textContent = txt; }
@@ -800,6 +826,7 @@ main {
             times = data.times.map(t => new Date(t));
             hijriToday = data.hijriToday || null;
             hijriMaghrib = data.hijriMaghrib || null;
+            kawasan = data.kawasan || null;
             return times.length === 8;
         } catch { return false; }
     }
@@ -809,7 +836,7 @@ main {
             localStorage.setItem(CACHE_KEY, JSON.stringify({
                 fetchedAt: new Date().toISOString(),
                 times: times.map(t => t.toISOString()),
-                hijriToday, hijriMaghrib
+                hijriToday, hijriMaghrib, kawasan
             }));
         } catch {}
     }
@@ -838,6 +865,7 @@ main {
             // Hijri rasmi JAKIM — terus dari API (tiada kiraan di sini)
             hijriToday = data.hijri_today || null;
             hijriMaghrib = data.hijri_maghrib || null;
+            kawasan = { year: data.year || null, zone_name: data.zone_name || null, source_short: data.source_short || null };
 
             writeCache();
             render();
@@ -849,6 +877,7 @@ main {
 
     // ─── RENDER ───
     function render() {
+        applyKawasan();
         renderDates();
         renderHero();
         renderGrid();
@@ -1078,7 +1107,7 @@ main {
         const name = NAMES[idx];
         const emoji = EMOJIS[idx];
         const time = formatTimeTile(times[idx]);
-        const text = `${emoji} ${name}: ${time}\n🗓️ ${gregorianFull()}\n📍 ${MASJID.namaRingkas} (${ZONE})\n\n🌐 ${location.href}`;
+        const text = `${emoji} ${name}: ${time}\n🗓️ ${gregorianFull()}\n📍 ${MASJID.namaRingkas} (${lokasiRingkas()})\n\n🌐 ${location.href}`;
 
         if (navigator.share) {
             try { await navigator.share({ title: `Waktu ${name}`, text }); }
@@ -1100,7 +1129,7 @@ main {
         const tarikh = gregorianFull();
         const hijri  = hijriFormatted();
 
-        let m = `⏰ *Jadual Waktu Solat*\n📍 ${MASJID.namaRingkas} (${ZONE})\n🗓️ ${tarikh}\n🌟 ${hijri}\n\n\`\`\`\n`;
+        let m = `⏰ *Jadual Waktu Solat*\n📍 ${MASJID.namaRingkas} (${lokasiRingkas()})\n🗓️ ${tarikh}\n🌟 ${hijri}\n\n\`\`\`\n`;
         NAMES.forEach((n, i) => {
             m += `${EMOJIS[i]}  ${n.padEnd(8)}: ${formatTimeTile(times[i])}\n`;
         });
